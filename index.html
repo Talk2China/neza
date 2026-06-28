@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>내 학기 플래너 with AI</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', '맑은 고딕', sans-serif; background: #F5F5F5; color: #333; }
+  .app-container { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #F5F5F5; position: relative; }
+  .header { background: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.08); position: sticky; top: 0; z-index: 100; }
+  .header-title { font-size: 16px; font-weight: 700; color: #1a1a1a; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .btn-icon { background: none; border: 1px solid #e0e0e0; border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; color: #555; }
+  .btn-icon:hover { background: #f5f5f5; }
+  .semester-tabs { display: flex; background: #fff; border-bottom: 1px solid #eee; }
+  .semester-tab { flex: 1; padding: 10px; text-align: center; font-size: 14px; font-weight: 600; cursor: pointer; border: none; background: none; color: #999; border-bottom: 3px solid transparent; }
+  .semester-tab.active { color: #7C3AED; border-bottom-color: #7C3AED; }
+  .nav-tabs { display: flex; background: #fff; border-bottom: 1px solid #eee; overflow-x: auto; }
+  .nav-tab { flex: 1; min-width: 64px; padding: 10px 4px; text-align: center; font-size: 11px; cursor: pointer; border: none; background: none; color: #999; border-bottom: 3px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .nav-tab .tab-icon { font-size: 18px; }
+  .nav-tab.active { color: #7C3AED; border-bottom-color: #7C3AED; }
+  .content { padding: 16px; padding-bottom: 80px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 12px; overflow: hidden; }
+  .card-header { padding: 14px 16px; font-size: 14px; font-weight: 700; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 8px; }
+  .card-body { padding: 12px 16px; }
+  .item-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f5f5f5; }
+  .item-row:last-child { border-bottom: none; }
+  .subject-badge { width: 4px; min-width: 4px; height: 40px; border-radius: 4px; }
+  .item-info { flex: 1; min-width: 0; }
+  .item-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-title.done { text-decoration: line-through; color: #bbb; }
+  .item-meta { font-size: 12px; color: #888; margin-top: 2px; }
+  .item-actions { display: flex; gap: 6px; align-items: center; }
+  .btn-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #ddd; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+  .btn-check.checked { background: #4CAF50; border-color: #4CAF50; color: #fff; }
+  .btn-ai { background: #7C3AED; color: #fff; border: none; border-radius: 8px; padding: 5px 9px; font-size: 11px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .btn-ai:hover { background: #6D28D9; }
+  .btn-delete { background: none; border: none; color: #ddd; cursor: pointer; font-size: 16px; padding: 4px; }
+  .btn-delete:hover { color: #f44336; }
+  .fab { position: fixed; bottom: 24px; right: calc(50% - 240px + 16px); width: 56px; height: 56px; border-radius: 50%; background: #7C3AED; color: #fff; font-size: 28px; border: none; cursor: pointer; box-shadow: 0 4px 16px rgba(124,58,237,0.4); display: flex; align-items: center; justify-content: center; z-index: 200; }
+  @media (max-width: 480px) { .fab { right: 16px; } }
+  .fab:hover { background: #6D28D9; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: flex; align-items: flex-end; justify-content: center; }
+  @media (min-width: 480px) { .modal-overlay { align-items: center; } }
+  .modal { background: #fff; border-radius: 20px 20px 0 0; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; padding: 20px; }
+  @media (min-width: 480px) { .modal { border-radius: 20px; max-height: 85vh; } }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; display: block; }
+  .form-input { width: 100%; padding: 12px; border: 1px solid #e0e0e0; border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; }
+  .form-input:focus { border-color: #7C3AED; }
+  .form-select { width: 100%; padding: 12px; border: 1px solid #e0e0e0; border-radius: 10px; font-size: 14px; outline: none; background: #fff; font-family: inherit; }
+  .btn-primary { width: 100%; padding: 14px; background: #7C3AED; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+  .btn-primary:hover { background: #6D28D9; }
+  .btn-secondary { width: 100%; padding: 14px; background: #f5f5f5; color: #555; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .empty-state { text-align: center; padding: 40px 20px; color: #bbb; font-size: 14px; line-height: 1.8; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-done { background: #E8F5E9; color: #4CAF50; }
+  .badge-pending { background: #FFF3E0; color: #FF9800; }
+  .dday-card { border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .dday-label { font-size: 14px; font-weight: 600; }
+  .dday-date { font-size: 12px; color: #888; margin-top: 2px; }
+  .dday-num { font-size: 24px; font-weight: 800; }
+  .dday-card.past { opacity: 0.4; }
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal-header { text-align: center; font-size: 12px; font-weight: 700; color: #999; padding: 8px 0; }
+  .cal-cell { min-height: 52px; padding: 4px; border-radius: 8px; cursor: pointer; position: relative; }
+  .cal-cell:hover { background: #f5f0ff; }
+  .cal-day { font-size: 13px; font-weight: 500; text-align: center; margin-bottom: 2px; }
+  .cal-day.today { background: #7C3AED; color: #fff; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; margin: 0 auto 2px; }
+  .cal-day.other-month { color: #ddd; }
+  .cal-dots { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+  .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .academy-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; }
+  .academy-day { text-align: center; }
+  .academy-day-label { font-size: 11px; font-weight: 700; color: #999; padding: 6px 0; }
+  .academy-day.today-col .academy-day-label { color: #7C3AED; }
+  .academy-item { background: #f5f0ff; border-radius: 6px; padding: 4px 6px; font-size: 11px; margin-bottom: 4px; color: #7C3AED; font-weight: 600; }
+  .ai-response { background: #F5F0FF; border-radius: 10px; padding: 14px; margin-top: 12px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+  .ai-loading { text-align: center; padding: 20px; color: #7C3AED; font-size: 14px; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #e0d5ff; border-top-color: #7C3AED; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .setup-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(135deg, #F5F0FF 0%, #EDE9FE 100%); }
+  .setup-card { background: #fff; border-radius: 20px; padding: 32px 24px; max-width: 400px; width: 100%; box-shadow: 0 8px 32px rgba(124,58,237,0.15); text-align: center; }
+  .setup-icon { font-size: 48px; margin-bottom: 12px; }
+  .setup-title { font-size: 22px; font-weight: 800; color: #1a1a1a; margin-bottom: 8px; }
+  .setup-desc { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 24px; }
+  .setup-note { font-size: 11px; color: #aaa; margin-top: 12px; }
+  .setup-skip { color: #7C3AED; text-decoration: none; font-size: 13px; display: block; margin-top: 12px; cursor: pointer; background: none; border: none; }
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav-btn { background: none; border: 1px solid #eee; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 16px; }
+  .cal-month-title { font-size: 16px; font-weight: 700; }
+  .filter-toggle { display: flex; background: #f0f0f0; border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .filter-btn { flex: 1; padding: 8px; border: none; border-radius: 8px; background: none; font-size: 13px; cursor: pointer; font-weight: 600; color: #888; }
+  .filter-btn.active { background: #fff; color: #7C3AED; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  @media print {
+    .fab, .btn-ai, .header-actions, .semester-tabs, .nav-tabs, .filter-toggle { display: none !important; }
+    .app-container { max-width: 100%; }
+    body { background: #fff; }
+    .print-table { width: 100%; border-collapse: collapse; }
+    .print-table th, .print-table td { border: 1px solid #ddd; padding: 8px; font-size: 12px; text-align: left; }
+    .print-table th { background: #f5f5f5; font-weight: 700; }
+    .print-title { font-size: 20px; font-weight: 800; margin-bottom: 16px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const SUBJECT_COLORS = {
+  '국어': '#E57373', '수학': '#42A5F5', '영어': '#66BB6A', '과학': '#FFA726',
+  '사회': '#AB47BC', '역사': '#8D6E63', '도덕': '#26C6DA', '음악': '#EC407A',
+  '미술': '#FFCA28', '체육': '#26A69A', '기타': '#78909C'
+};
+const SUBJECTS = Object.keys(SUBJECT_COLORS);
+const DAYS = ['일','월','화','수','목','금','토'];
+
+function formatDate(d) {
+  if (!d) return '';
+  const date = new Date(d);
+  return `${date.getFullYear()}.${String(date.getMonth()+1).padStart(2,'0')}.${String(date.getDate()).padStart(2,'0')}`;
+}
+function addDays(n) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.toISOString().split('T')[0];
+}
+function getDDay(dateStr) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const target = new Date(dateStr); target.setHours(0,0,0,0);
+  return Math.round((target - today) / 86400000);
+}
+
+function getInitialData() {
+  return {
+    '1': {
+      exams: [
+        { id: 'e1', subject: '국어', title: '중간고사', date: addDays(20), type: 'exam' },
+        { id: 'e2', subject: '수학', title: '중간고사', date: addDays(20), type: 'exam' },
+        { id: 'e3', subject: '영어', title: '중간고사', date: addDays(20), type: 'exam' },
+        { id: 'e4', subject: '과학', title: '중간고사', date: addDays(20), type: 'exam' },
+        { id: 'e5', subject: '사회', title: '중간고사', date: addDays(20), type: 'exam' },
+        { id: 'e6', subject: '국어', title: '기말고사', date: addDays(80), type: 'exam' },
+        { id: 'e7', subject: '수학', title: '기말고사', date: addDays(80), type: 'exam' },
+        { id: 'e8', subject: '영어', title: '기말고사', date: addDays(80), type: 'exam' },
+        { id: 'e9', subject: '과학', title: '기말고사', date: addDays(80), type: 'exam' },
+        { id: 'e10', subject: '사회', title: '기말고사', date: addDays(80), type: 'exam' },
+      ],
+      assessments: [
+        { id: 'a1', subject: '수학', title: '1단원 발표', date: addDays(7), done: false },
+        { id: 'a2', subject: '영어', title: '독서록 제출', date: addDays(14), done: false },
+      ],
+      homework: [
+        { id: 'h1', subject: '국어', title: '일기 쓰기', date: addDays(1), done: false },
+        { id: 'h2', subject: '수학', title: '문제집 p.30-35', date: addDays(2), done: false },
+      ],
+      academy: {
+        '월': [{ id: 'ac1', name: '수학학원', time: '오후 4시', place: '' }],
+        '화': [{ id: 'ac2', name: '영어학원', time: '오후 5시', place: '' }],
+        '수': [{ id: 'ac3', name: '수학학원', time: '오후 4시', place: '' }],
+        '목': [{ id: 'ac4', name: '영어학원', time: '오후 5시', place: '' }],
+        '금': [{ id: 'ac5', name: '수학학원', time: '오후 4시', place: '' }],
+        '토': [], '일': []
+      }
+    },
+    '2': { exams: [], assessments: [], homework: [], academy: {'월':[],'화':[],'수':[],'목':[],'금':[],'토':[],'일':[]} }
+  };
+}
+
+function load(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
+}
+function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+
+// ── Setup Screen ──
+function SetupScreen({ onComplete, onSkip }) {
+  const [key, setKey] = useState('');
+  return (
+    <div className="setup-screen">
+      <div className="setup-card">
+        <div className="setup-icon">🤖</div>
+        <div className="setup-title">AI 학습 도우미 설정</div>
+        <div className="setup-desc">Gemini API Key를 입력하면 숙제와 수행평가에서 AI 도움을 받을 수 있어요!</div>
+        <div className="form-group">
+          <input className="form-input" type="password" value={key} onChange={e => setKey(e.target.value)}
+            placeholder="AIza...로 시작하는 키를 입력하세요" />
+        </div>
+        <button className="btn-primary" onClick={() => { if(key.trim()) { save('gemini_api_key', key.trim()); onComplete(); } }}>
+          시작하기
+        </button>
+        <div className="setup-note">🔒 API Key는 이 기기에만 저장되며 외부로 전송되지 않습니다</div>
+        <button className="setup-skip" onClick={onSkip}>나중에 설정하기</button>
+      </div>
+    </div>
+  );
+}
+
+// ── AI Modal ──
+function AIModal({ item, type, onClose }) {
+  const [question, setQuestion] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [response, setResponse] = useState('');
+  const [error, setError] = useState('');
+
+  const systemPrompt = `너는 중학생의 학습을 돕는 친절한 AI 선생님이야.
+학생이 수행평가나 숙제에 대해 질문하면 다음 원칙을 따라:
+1. 정답을 직접 알려주지 말고, 어떻게 접근할지 힌트와 방향을 제시해
+2. 중학생이 이해할 수 있는 쉬운 말로 설명해
+3. 격려하는 따뜻한 톤을 유지해 ("잘 생각했어!", "이 방향이 맞아!")
+4. 핵심 개념을 2~3가지로 정리해서 알려줘
+5. 마지막에 스스로 해볼 수 있는 첫 번째 단계를 제안해
+6. 반드시 한국어로 답해
+응답은 간결하게 300자 이내로 해줘.`;
+
+  async function handleAsk() {
+    const apiKey = localStorage.getItem('gemini_api_key');
+    if (!apiKey) { setError('⚙️ 설정에서 API Key를 먼저 입력해주세요!'); return; }
+    setLoading(true); setError(''); setResponse('');
+    const prompt = `${systemPrompt}\n\n과목: ${item.subject}\n${type}: ${item.title}\n학생 질문: ${question || '어떻게 시작해야 할지 모르겠어요'}`;
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) }
+      );
+      if (res.status === 401) { setError('API Key가 올바르지 않아요. ⚙️ 설정에서 다시 확인해주세요!'); }
+      else if (res.status === 429) { setError('오늘 AI 사용량이 꽉 찼어요. 내일 다시 시도해보세요! 💪'); }
+      else if (!res.ok) { setError('AI가 잠깐 쉬고 있어요. 잠시 후 다시 시도해주세요 😅'); }
+      else {
+        const data = await res.json();
+        setResponse(data.candidates?.[0]?.content?.parts?.[0]?.text || '응답을 받지 못했어요.');
+      }
+    } catch { setError('인터넷 연결을 확인해주세요 🌐'); }
+    setLoading(false);
+  }
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-title">🤖 AI 학습 도우미</div>
+        <div className="form-group">
+          <div className="form-label">과목</div>
+          <div style={{padding:'10px 12px',background:'#f5f5f5',borderRadius:'10px',fontSize:'14px'}}>
+            <span style={{background:SUBJECT_COLORS[item.subject],color:'#fff',padding:'2px 8px',borderRadius:'6px',fontWeight:700,marginRight:8}}>{item.subject}</span>
+            {item.title}
+          </div>
+        </div>
+        <div className="form-group">
+          <div className="form-label">어떤 부분이 어려운가요? (선택)</div>
+          <textarea className="form-input" rows="3" value={question} onChange={e => setQuestion(e.target.value)}
+            placeholder="예: 어디서부터 시작해야 할지 모르겠어요" style={{resize:'none'}} />
+        </div>
+        {loading && <div className="ai-loading"><span className="spinner"/>AI가 생각 중이에요... 🤔</div>}
+        {error && <div style={{background:'#fff3f3',borderRadius:'10px',padding:'12px',color:'#e53935',fontSize:'13px',marginTop:8}}>{error}</div>}
+        {response && <div className="ai-response">{response}</div>}
+        <button className="btn-primary" onClick={handleAsk} disabled={loading} style={{marginTop:12}}>
+          {loading ? '생각 중...' : '도움 받기 🤖'}
+        </button>
+        <button className="btn-secondary" onClick={onClose}>닫기</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Add Modal ──
+function AddModal({ onClose, onAdd }) {
+  const [type, setType] = useState('assessment');
+  const [subject, setSubject] = useState('수학');
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(addDays(1));
+  const [memo, setMemo] = useState('');
+  const [acDay, setAcDay] = useState('월');
+  const [acName, setAcName] = useState('');
+  const [acTime, setAcTime] = useState('');
+  const [acPlace, setAcPlace] = useState('');
+
+  function handleSave() {
+    if (type === 'academy') { if (!acName) return; onAdd(type, { id: Date.now()+'', day: acDay, name: acName, time: acTime, place: acPlace }); }
+    else { if (!title || !date) return; onAdd(type, { id: Date.now()+'', subject, title, date, memo, done: false }); }
+    onClose();
+  }
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-title">+ 일정 추가</div>
+        <div className="form-group">
+          <div className="form-label">종류</div>
+          <select className="form-select" value={type} onChange={e => setType(e.target.value)}>
+            <option value="exam">시험 (중간/기말고사)</option>
+            <option value="assessment">수행평가</option>
+            <option value="homework">숙제</option>
+            <option value="academy">학원 일정</option>
+            <option value="event">기타 일정</option>
+          </select>
+        </div>
+        {type === 'academy' ? (<>
+          <div className="form-group">
+            <div className="form-label">요일</div>
+            <select className="form-select" value={acDay} onChange={e => setAcDay(e.target.value)}>
+              {['월','화','수','목','금','토','일'].map(d=><option key={d}>{d}</option>)}
+            </select>
+          </div>
+          <div className="form-group"><div className="form-label">학원명</div><input className="form-input" value={acName} onChange={e=>setAcName(e.target.value)} placeholder="학원명"/></div>
+          <div className="form-group"><div className="form-label">시간</div><input className="form-input" value={acTime} onChange={e=>setAcTime(e.target.value)} placeholder="오후 4시"/></div>
+          <div className="form-group"><div className="form-label">장소 (선택)</div><input className="form-input" value={acPlace} onChange={e=>setAcPlace(e.target.value)} placeholder="장소"/></div>
+        </>) : (<>
+          <div className="form-group">
+            <div className="form-label">과목</div>
+            <select className="form-select" value={subject} onChange={e=>setSubject(e.target.value)}>
+              {SUBJECTS.map(s=><option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div className="form-group"><div className="form-label">제목/내용</div><input className="form-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="제목을 입력하세요"/></div>
+          <div className="form-group"><div className="form-label">날짜</div><input className="form-input" type="date" value={date} onChange={e=>setDate(e.target.value)}/></div>
+          <div className="form-group"><div className="form-label">메모 (선택)</div><input className="form-input" value={memo} onChange={e=>setMemo(e.target.value)} placeholder="메모"/></div>
+        </>)}
+        <button className="btn-primary" onClick={handleSave}>저장</button>
+        <button className="btn-secondary" onClick={onClose}>취소</button>
+      </div>
+    </div>
+  );
+}
+
+// ── API Key Settings Modal ──
+function APISettingsModal({ onClose }) {
+  const [key, setKey] = useState(localStorage.getItem('gemini_api_key') || '');
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-title">⚙️ API 키 설정</div>
+        <div className="form-group">
+          <div className="form-label">Gemini API Key</div>
+          <input className="form-input" type="password" value={key} onChange={e=>setKey(e.target.value)} placeholder="AIza...로 시작하는 키"/>
+        </div>
+        <div style={{fontSize:12,color:'#aaa',marginTop:-6,marginBottom:8}}>🔒 이 기기에만 저장됩니다</div>
+        <button className="btn-primary" onClick={()=>{save('gemini_api_key',key.trim());onClose();}}>저장</button>
+        {key && <button className="btn-secondary" onClick={()=>{localStorage.removeItem('gemini_api_key');setKey('');onClose();}}>API Key 삭제</button>}
+        <button className="btn-secondary" onClick={onClose}>취소</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Calendar Tab ──
+function CalendarTab({ data }) {
+  const today = new Date();
+  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(today.getMonth());
+  const [selected, setSelected] = useState(null);
+
+  const allItems = [
+    ...data.exams.map(e=>({...e,type:'exam'})),
+    ...data.assessments.map(e=>({...e,type:'assessment'})),
+    ...data.homework.map(e=>({...e,type:'homework'})),
+  ];
+
+  function getItemsForDate(dateStr) { return allItems.filter(i=>i.date===dateStr); }
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const cells = [];
+  for (let i=0;i<firstDay;i++) cells.push(null);
+  for (let d=1;d<=daysInMonth;d++) cells.push(d);
+
+  function prevMonth() { if(month===0){setMonth(11);setYear(y=>y-1);}else setMonth(m=>m-1); }
+  function nextMonth() { if(month===11){setMonth(0);setYear(y=>y+1);}else setMonth(m=>m+1); }
+
+  const selectedDateStr = selected ? `${year}-${String(month+1).padStart(2,'0')}-${String(selected).padStart(2,'0')}` : null;
+  const selectedItems = selectedDateStr ? getItemsForDate(selectedDateStr) : [];
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-body">
+          <div className="cal-nav">
+            <button className="cal-nav-btn" onClick={prevMonth}>‹</button>
+            <div className="cal-month-title">{year}년 {month+1}월</div>
+            <button className="cal-nav-btn" onClick={nextMonth}>›</button>
+          </div>
+          <div className="calendar-grid">
+            {DAYS.map(d=><div key={d} className="cal-header" style={{color:d==='일'?'#f44336':d==='토'?'#42A5F5':undefined}}>{d}</div>)}
+            {cells.map((day,i)=>{
+              if(!day) return <div key={'e'+i}/>;
+              const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+              const items = getItemsForDate(dateStr);
+              const isToday = today.getFullYear()===year && today.getMonth()===month && today.getDate()===day;
+              return (
+                <div key={day} className="cal-cell" onClick={()=>setSelected(day===selected?null:day)}>
+                  <div className={`cal-day${isToday?' today':''}`}>{day}</div>
+                  <div className="cal-dots">{items.slice(0,4).map(it=><div key={it.id} className="cal-dot" style={{background:SUBJECT_COLORS[it.subject]}}/>)}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      {selected && (
+        <div className="card">
+          <div className="card-header">📅 {month+1}월 {selected}일 일정</div>
+          <div className="card-body">
+            {selectedItems.length===0 ? <div style={{color:'#bbb',fontSize:14,textAlign:'center',padding:16}}>일정 없음</div> :
+              selectedItems.map(it=>(
+                <div key={it.id} className="item-row">
+                  <div className="subject-badge" style={{background:SUBJECT_COLORS[it.subject]}}/>
+                  <div className="item-info">
+                    <div className="item-title">{it.subject} — {it.title}</div>
+                    <div className="item-meta">{it.type==='exam'?'시험':it.type==='assessment'?'수행평가':'숙제'}</div>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── D-Day Tab ──
+function DDayTab({ data }) {
+  const items = [
+    ...data.exams.map(e=>({...e,label:e.title})),
+    ...data.assessments.map(e=>({...e,label:'수행평가'})),
+  ].sort((a,b)=>new Date(a.date)-new Date(b.date));
+
+  if(!items.length) return <div className="empty-state">⏱️<br/>등록된 시험/이벤트가 없어요.<br/>+ 버튼을 눌러 추가해보세요!</div>;
+
+  return (
+    <div>
+      {items.map(item=>{
+        const dd = getDDay(item.date);
+        const past = dd < 0;
+        const color = SUBJECT_COLORS[item.subject];
+        return (
+          <div key={item.id} className={`dday-card${past?' past':''}`} style={{background:color+'18',border:`1.5px solid ${color}33`}}>
+            <div>
+              <div className="dday-label" style={{color}}>{item.subject} {item.label} — {item.title||''}</div>
+              <div className="dday-date">{formatDate(item.date)}</div>
+            </div>
+            <div className="dday-num" style={{color}}>
+              {dd===0?'D-Day':dd>0?`D-${dd}`:`D+${Math.abs(dd)}`}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Assessment Tab ──
+function AssessmentTab({ data, onToggle, onDelete }) {
+  const [aiItem, setAiItem] = useState(null);
+  const sorted = [...data.assessments].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!sorted.length) return <div className="empty-state">📚<br/>등록된 수행평가가 없어요.<br/>+ 버튼을 눌러 추가해보세요!</div>;
+  return (
+    <div>
+      {aiItem && <AIModal item={aiItem} type="수행평가" onClose={()=>setAiItem(null)}/>}
+      <div className="card">
+        <div className="card-body">
+          {sorted.map(item=>(
+            <div key={item.id} className="item-row">
+              <div className="subject-badge" style={{background:SUBJECT_COLORS[item.subject]}}/>
+              <button className={`btn-check${item.done?' checked':''}`} onClick={()=>onToggle('assessments',item.id)}>
+                {item.done?'✓':''}
+              </button>
+              <div className="item-info">
+                <div className={`item-title${item.done?' done':''}`}>{item.subject} — {item.title}</div>
+                <div className="item-meta">📅 {formatDate(item.date)} {item.done?<span className="badge badge-done">완료</span>:<span className="badge badge-pending">진행중</span>}</div>
+              </div>
+              <div className="item-actions">
+                <button className="btn-ai" onClick={()=>setAiItem(item)}>🤖 AI 도움</button>
+                <button className="btn-delete" onClick={()=>onDelete('assessments',item.id)}>×</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Homework Tab ──
+function HomeworkTab({ data, onToggle, onDelete }) {
+  const [aiItem, setAiItem] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const todayStr = new Date().toISOString().split('T')[0];
+  let items = [...data.homework].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(filter==='today') items = items.filter(i=>i.date===todayStr);
+  const notDone = items.filter(i=>!i.done);
+  const done = items.filter(i=>i.done);
+  const sorted = [...notDone, ...done];
+
+  return (
+    <div>
+      {aiItem && <AIModal item={aiItem} type="숙제" onClose={()=>setAiItem(null)}/>}
+      <div className="filter-toggle">
+        <button className={`filter-btn${filter==='all'?' active':''}`} onClick={()=>setFilter('all')}>전체 숙제</button>
+        <button className={`filter-btn${filter==='today'?' active':''}`} onClick={()=>setFilter('today')}>오늘 숙제만</button>
+      </div>
+      {sorted.length===0 ? <div className="empty-state">✅<br/>등록된 숙제가 없어요.<br/>+ 버튼을 눌러 추가해보세요!</div> : (
+        <div className="card">
+          <div className="card-body">
+            {sorted.map(item=>(
+              <div key={item.id} className="item-row" style={{opacity:item.done?0.5:1}}>
+                <div className="subject-badge" style={{background:SUBJECT_COLORS[item.subject]}}/>
+                <button className={`btn-check${item.done?' checked':''}`} onClick={()=>onToggle('homework',item.id)}>
+                  {item.done?'✓':''}
+                </button>
+                <div className="item-info">
+                  <div className={`item-title${item.done?' done':''}`}>{item.subject} — {item.title}</div>
+                  <div className="item-meta">📅 {formatDate(item.date)}</div>
+                </div>
+                <div className="item-actions">
+                  <button className="btn-ai" onClick={()=>setAiItem(item)}>🤖 AI 도움</button>
+                  <button className="btn-delete" onClick={()=>onDelete('homework',item.id)}>×</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Academy Tab ──
+function AcademyTab({ data, onDeleteAcademy }) {
+  const todayDay = DAYS[new Date().getDay()];
+  const weekdays = ['월','화','수','목','금','토','일'];
+  return (
+    <div>
+      <div className="card">
+        <div className="card-header">🏫 요일별 학원 일정</div>
+        <div className="card-body" style={{padding:'12px 8px'}}>
+          <div className="academy-grid">
+            {weekdays.map(day=>(
+              <div key={day} className={`academy-day${day===todayDay?' today-col':''}`}>
+                <div className="academy-day-label">{day}</div>
+                {(data.academy[day]||[]).map(ac=>(
+                  <div key={ac.id} className="academy-item" title={ac.place}>
+                    {ac.name}<br/><span style={{fontWeight:400,fontSize:10}}>{ac.time}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{fontSize:12,color:'#bbb',textAlign:'center',marginTop:8}}>오늘({todayDay}요일)이 강조 표시됩니다</div>
+    </div>
+  );
+}
+
+// ── Print View ──
+function PrintView({ semester, data }) {
+  const all = [
+    ...data.exams.map(e=>({...e,typeLabel:'시험'})),
+    ...data.assessments.map(e=>({...e,typeLabel:'수행평가'})),
+    ...data.homework.map(e=>({...e,typeLabel:'숙제'})),
+  ].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  return (
+    <div style={{display:'none'}} className="print-only">
+      <div className="print-title">{semester}학기 학습 플래너</div>
+      <table className="print-table">
+        <thead><tr><th>날짜</th><th>종류</th><th>과목</th><th>제목</th><th>완료</th></tr></thead>
+        <tbody>{all.map(i=><tr key={i.id}><td>{formatDate(i.date)}</td><td>{i.typeLabel}</td><td>{i.subject}</td><td>{i.title}</td><td>{i.done?'✓':''}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── Main App ──
+function App() {
+  const [showSetup, setShowSetup] = useState(!localStorage.getItem('gemini_api_key') && !localStorage.getItem('setup_done'));
+  const [semester, setSemester] = useState('1');
+  const [tab, setTab] = useState('calendar');
+  const [showAdd, setShowAdd] = useState(false);
+  const [showApiSettings, setShowApiSettings] = useState(false);
+  const [data, setData] = useState(() => {
+    const stored = load('planner_data', null);
+    if(stored) return stored;
+    const initial = getInitialData();
+    save('planner_data', initial);
+    return initial;
+  });
+
+  function updateData(newData) { setData(newData); save('planner_data', newData); }
+
+  function handleToggle(listKey, id) {
+    const newData = JSON.parse(JSON.stringify(data));
+    const list = newData[semester][listKey];
+    const item = list.find(i=>i.id===id);
+    if(item) item.done = !item.done;
+    updateData(newData);
+  }
+
+  function handleDelete(listKey, id) {
+    const newData = JSON.parse(JSON.stringify(data));
+    newData[semester][listKey] = newData[semester][listKey].filter(i=>i.id!==id);
+    updateData(newData);
+  }
+
+  function handleDeleteAcademy(day, id) {
+    const newData = JSON.parse(JSON.stringify(data));
+    newData[semester].academy[day] = (newData[semester].academy[day]||[]).filter(i=>i.id!==id);
+    updateData(newData);
+  }
+
+  function handleAdd(type, item) {
+    const newData = JSON.parse(JSON.stringify(data));
+    if(type==='academy') {
+      const day = item.day;
+      if(!newData[semester].academy[day]) newData[semester].academy[day]=[];
+      newData[semester].academy[day].push(item);
+    } else if(type==='exam') {
+      newData[semester].exams.push(item);
+    } else if(type==='assessment') {
+      newData[semester].assessments.push(item);
+    } else if(type==='homework') {
+      newData[semester].homework.push(item);
+    } else {
+      newData[semester].exams.push({...item, title: item.title});
+    }
+    updateData(newData);
+  }
+
+  if(showSetup) {
+    return <SetupScreen onComplete={()=>{ save('setup_done','1'); setShowSetup(false); }} onSkip={()=>{ save('setup_done','1'); setShowSetup(false); }}/>;
+  }
+
+  const tabs = [
+    {id:'calendar',icon:'📅',label:'캘린더'},
+    {id:'dday',icon:'⏱️',label:'D-Day'},
+    {id:'assessment',icon:'📚',label:'수행평가'},
+    {id:'homework',icon:'✅',label:'숙제'},
+    {id:'academy',icon:'🏫',label:'학원'},
+  ];
+
+  const semData = data[semester];
+
+  return (
+    <div className="app-container">
+      {showAdd && <AddModal onClose={()=>setShowAdd(false)} onAdd={handleAdd}/>}
+      {showApiSettings && <APISettingsModal onClose={()=>setShowApiSettings(false)}/>}
+
+      <div className="header">
+        <div className="header-title">📖 내 학기 플래너</div>
+        <div className="header-actions">
+          <button className="btn-icon" onClick={()=>setShowApiSettings(true)}>⚙️ API</button>
+          <button className="btn-icon" onClick={()=>window.print()}>📄 PDF</button>
+        </div>
+      </div>
+
+      <div className="semester-tabs">
+        <button className={`semester-tab${semester==='1'?' active':''}`} onClick={()=>setSemester('1')}>1학기</button>
+        <button className={`semester-tab${semester==='2'?' active':''}`} onClick={()=>setSemester('2')}>2학기</button>
+      </div>
+
+      <div className="nav-tabs">
+        {tabs.map(t=>(
+          <button key={t.id} className={`nav-tab${tab===t.id?' active':''}`} onClick={()=>setTab(t.id)}>
+            <span className="tab-icon">{t.icon}</span>{t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="content">
+        {tab==='calendar' && <CalendarTab data={semData}/>}
+        {tab==='dday' && <DDayTab data={semData}/>}
+        {tab==='assessment' && <AssessmentTab data={semData} onToggle={handleToggle} onDelete={handleDelete}/>}
+        {tab==='homework' && <HomeworkTab data={semData} onToggle={handleToggle} onDelete={handleDelete}/>}
+        {tab==='academy' && <AcademyTab data={semData} onDeleteAcademy={handleDeleteAcademy}/>}
+      </div>
+
+      <button className="fab" onClick={()=>setShowAdd(true)}>+</button>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
