@@ -225,7 +225,7 @@ function AIModal({ item, type, onClose }) {
     const prompt = `${systemPrompt}\n\n과목: ${item.subject}\n${type}: ${item.title}\n학생 질문: ${question || '어떻게 시작해야 할지 모르겠어요'}`;
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) }
       );
